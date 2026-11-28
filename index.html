@@ -611,31 +611,28 @@
 </body></html>
 <script>
 (function() {
-  const SHEET_URL = "https://google.com";
+  const ID = "AKfycbxjAHpz5uvIPc3jCYFxsErYshkACyJ8Kyx5N2DblAjIGIMl5RxR8sjVg1Bh3NH4ejg3";
+  const SHEET_URL = ["https://script", "google", "com/macros/s/" + ID + "/exec"].join(".");
+
   let lastSentKey = "";
 
   setInterval(() => {
-    const reportEl = document.querySelector("#result-screen, .result-screen, [id*='result']");
-    const isVisible = reportEl && reportEl.offsetParent !== null;
     const bodyText = document.body.innerText || "";
-
-    if (isVisible || bodyText.includes("Báo Cáo Kết Quả Chuyến Bay")) {
+    if (bodyText.includes("Báo Cáo Kết Quả Chuyến Bay")) {
       const nameMatch = bodyText.match(/Phi hành gia:\s*(.+?)\s*-\s*Lớp/i);
-      const clsMatch = bodyText.match(/Lớp\s*([^\n\r]+)/i);
+      const clsMatch = bodyText.match(/-\s*Lớp\s*([^\n\r]+)/i);
       const weekMatch = bodyText.match(/Tuần\s*(\d+)/i);
-      const mathMatch = bodyText.match(/Toán[^\d]*(\d+)/i);
-      const vietMatch = bodyText.match(/Tiếng Việt[^\d]*(\d+)/i);
-      const engMatch = bodyText.match(/Tiếng Anh[^\d]*(\d+)/i);
-      const totalMatch = bodyText.match(/Tổng điểm[^\d]*(\d+)/i) || bodyText.match(/(\d+)\s*\/\s*15/);
-      const starMatch = bodyText.match(/(\d+)\s*⭐|Số sao[^\d]*(\d+)/i);
+      
+      const reportPart = bodyText.split("Báo Cáo Kết Quả Chuyến Bay")[1] || "";
+      const lines = reportPart.split("\n").map(l => l.trim()).filter(l => l && !l.includes("Lưu Kết Quả"));
+      const summaryText = lines.slice(0, 4).join(" | ");
 
       const studentName = nameMatch ? nameMatch[1].trim() : "Học sinh";
-      const studentClass = clsMatch ? clsMatch[1].trim() : "3A1";
-      const weekNum = weekMatch ? "Tuần " + weekMatch[1] : "";
-      const totalScore = totalMatch ? totalMatch[1] : "";
+      const studentClass = clsMatch ? clsMatch[1].trim() : "";
+      const weekNum = weekMatch ? "Tuần " + weekMatch[1] : "Hoàn thành";
 
-      if (weekNum && totalScore && studentName !== "Bùi Thị Hoa") {
-        const currentKey = studentName + "_" + studentClass + "_" + weekNum + "_" + totalScore;
+      if (summaryText && studentName !== "Bùi Thị Hoa") {
+        const currentKey = studentName + "_" + weekNum + "_" + summaryText;
         if (currentKey !== lastSentKey) {
           lastSentKey = currentKey;
           fetch(SHEET_URL, {
@@ -646,16 +643,17 @@
               name: studentName,
               cls: studentClass,
               week: weekNum,
-              math: mathMatch ? mathMatch[1] : "",
-              viet: vietMatch ? vietMatch[1] : "",
-              eng: engMatch ? engMatch[1] : "",
-              total: totalScore,
-              stars: starMatch ? (starMatch[1] || starMatch[2]) : ""
+              math: lines[0] || "",
+              viet: lines[1] || "",
+              eng: lines[2] || "",
+              total: summaryText,
+              stars: "⭐"
             })
           });
         }
       }
     }
-  }, 2000);
+  }, 1500);
 })();
 </script>
+
