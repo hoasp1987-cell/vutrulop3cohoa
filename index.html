@@ -615,13 +615,12 @@
   const API = ["https://script", "google", "com/macros/s/" + ID + "/exec"].join(".");
   let lastSent = "";
 
-  // 1. Tạo nút "📊 Bảng Điểm Lớp" nổi ở góc dưới màn hình cho cô xem trực tiếp
+  // 1. Nút xem Bảng Điểm Lớp
   const btn = document.createElement("button");
   btn.innerHTML = "📊 Bảng Điểm Lớp";
   btn.style.cssText = "position:fixed;bottom:16px;right:16px;z-index:9999;background:#f59e0b;color:#fff;border:none;padding:10px 16px;border-radius:99px;font-weight:bold;cursor:pointer;box-shadow:0 4px 12px rgba(0,0,0,0.3);font-family:sans-serif;";
   document.body.appendChild(btn);
 
-  // Tạo khung hiển thị bảng điểm ngay trên web
   const modal = document.createElement("div");
   modal.style.cssText = "display:none;position:fixed;inset:0;background:rgba(0,0,0,0.75);z-index:10000;padding:20px;overflow:auto;font-family:sans-serif;";
   modal.innerHTML = `<div style="background:#fff;max-width:850px;margin:20px auto;border-radius:16px;padding:20px;color:#1e293b;">
@@ -632,7 +631,6 @@
     <div id="board-content" style="overflow-x:auto;">Đang tải dữ liệu...</div>
   </div>`;
   document.body.appendChild(modal);
-
   document.getElementById("close-board").onclick = () => modal.style.display = "none";
 
   btn.onclick = async () => {
@@ -655,39 +653,52 @@
       html += "</table>";
       box.innerHTML = html;
     } catch (e) {
-      box.innerHTML = "<p style='color:red;'>Không tải được dữ liệu. Cô kiểm tra lại quyền 'Bất kỳ ai' trong Apps Script nhé!</p>";
+      box.innerHTML = "<p style='color:red;'>Lỗi tải dữ liệu!</p>";
     }
   };
 
-  // 2. Tự động gửi điểm khi học sinh hoàn thành bài
+  // 2. Hàm gửi điểm thông minh (tự động nhận diện mọi kiểu báo cáo kết quả)
+  function sendScore(isManual) {
+    const text = document.body.innerText || "";
+    const nameM = text.match(/Phi hành gia:\s*(.+?)(?:\s*-|\n|$)/i);
+    const clsM = text.match(/Lớp[:\s]*([^\n\r-|]+)/i);
+    const weekM = text.match(/Tuần\s*(\d+)/i);
+    const scoreM = text.match(/(\d+\s*\/\s*\d+|\d+\s*điểm|\d+\s*câu)/i);
+    const lines = text.split("\n").map(l => l.trim()).filter(l => /điểm|câu|Toán|Tiếng Việt|Tiếng Anh|\d+\/\d+/i.test(l));
+
+    const name = nameM ? nameM[1].trim() : "Học sinh";
+    const cls = clsM ? clsM[1].trim() : "";
+    const week = weekM ? "Tuần " + weekM[1] : "Bài tập";
+    const summary = lines.slice(0, 4).join(" | ") || (scoreM ? scoreM[1] : "Đã hoàn thành");
+
+    if (!isManual && name === "Bùi Thị Hoa") return;
+    const key = name + "_" + week + "_" + summary;
+    if (!isManual && key === lastSent) return;
+    lastSent = key;
+
+    const params = new URLSearchParams({
+      name: name, cls: cls, week: week,
+      math: lines[0] || "", viet: lines[1] || "", eng: lines[2] || "",
+      total: summary, stars: "⭐"
+    });
+    fetch(API + "?" + params.toString(), { mode: "no-cors" }).then(() => {
+      if (isManual) alert("✅ Đã gửi kết quả của " + name + " cho Cô Bùi Hoa!");
+    });
+  }
+
+  // Tự động quét khi xong bài
   setInterval(() => {
     const text = document.body.innerText || "";
-    if (text.includes("Báo Cáo Kết Quả Chuyến Bay")) {
-      const nameM = text.match(/Phi hành gia:\s*(.+?)\s*-\s*Lớp/i);
-      const clsM = text.match(/-\s*Lớp\s*([^\n\r]+)/i);
-      const weekM = text.match(/Tuần\s*(\d+)/i);
-      const part = text.split("Báo Cáo Kết Quả Chuyến Bay") || "";
-      const lines = part.split("\n").map(l => l.trim()).filter(l => l && !l.includes("Lưu Kết Quả"));
-      const summary = lines.slice(0, 4).join(" | ");
-
-      const name = nameM ? nameM.trim() : "Học sinh";
-      const cls = clsM ? clsM.trim() : "";
-      const week = weekM ? "Tuần " + weekM : "Hoàn thành";
-
-      if (summary && name !== "Bùi Thị Hoa") {
-        const key = name + "_" + week + "_" + summary;
-        if (key !== lastSent) {
-          lastSent = key;
-          const params = new URLSearchParams({
-            name: name, cls: cls, week: week,
-            math: lines || "", viet: lines || "", eng: lines || "",
-            total: summary, stars: "⭐"
-          });
-          new Image().src = API + "?" + params.toString();
-        }
-      }
+    if (/Kết Quả|Hoàn Thành|Chúc Mừng|Tổng Kết/i.test(text) && /\d+\s*\/\s*\d+|\d+\s*điểm/i.test(text)) {
+      sendScore(false);
     }
-  }, 1500);
+  }, 2000);
+
+  // Thêm nút gửi điểm thủ công bên cạnh nút Bảng Điểm Lớp để học sinh/cô bấm bất cứ lúc nào
+  const sendBtn = document.createElement("button");
+  sendBtn.innerHTML = "📤 Nộp Điểm Cho Cô";
+  sendBtn.style.cssText = "position:fixed;bottom:16px;right:175px;z-index:9999;background:#10b981;color:#fff;border:none;padding:10px 16px;border-radius:99px;font-weight:bold;cursor:pointer;box-shadow:0 4px 12px rgba(0,0,0,0.3);font-family:sans-serif;";
+  sendBtn.onclick = () => sendScore(true);
+  document.body.appendChild(sendBtn);
 })();
 </script>
-
