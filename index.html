@@ -612,44 +612,78 @@
 <script>
 (function() {
   const ID = "AKfycbxjAHpz5uvIPc3jCYFxsErYshkACyJ8Kyx5N2DblAjIGIMl5RxR8sjVg1Bh3NH4ejg3";
-  const SHEET_URL = ["https://script", "google", "com/macros/s/" + ID + "/exec"].join(".");
+  const API = ["https://script", "google", "com/macros/s/" + ID + "/exec"].join(".");
+  let lastSent = "";
 
-  let lastSentKey = "";
+  // 1. Tạo nút "📊 Bảng Điểm Lớp" nổi ở góc dưới màn hình cho cô xem trực tiếp
+  const btn = document.createElement("button");
+  btn.innerHTML = "📊 Bảng Điểm Lớp";
+  btn.style.cssText = "position:fixed;bottom:16px;right:16px;z-index:9999;background:#f59e0b;color:#fff;border:none;padding:10px 16px;border-radius:99px;font-weight:bold;cursor:pointer;box-shadow:0 4px 12px rgba(0,0,0,0.3);font-family:sans-serif;";
+  document.body.appendChild(btn);
 
+  // Tạo khung hiển thị bảng điểm ngay trên web
+  const modal = document.createElement("div");
+  modal.style.cssText = "display:none;position:fixed;inset:0;background:rgba(0,0,0,0.75);z-index:10000;padding:20px;overflow:auto;font-family:sans-serif;";
+  modal.innerHTML = `<div style="background:#fff;max-width:850px;margin:20px auto;border-radius:16px;padding:20px;color:#1e293b;">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+      <h2 style="margin:0;color:#0f172a;">📊 Kết Quả Học Tập Lớp 3 - Cô Bùi Hoa</h2>
+      <button id="close-board" style="background:#ef4444;color:#fff;border:none;padding:6px 12px;border-radius:8px;cursor:pointer;font-weight:bold;">Đóng ✖</button>
+    </div>
+    <div id="board-content" style="overflow-x:auto;">Đang tải dữ liệu...</div>
+  </div>`;
+  document.body.appendChild(modal);
+
+  document.getElementById("close-board").onclick = () => modal.style.display = "none";
+
+  btn.onclick = async () => {
+    modal.style.display = "block";
+    const box = document.getElementById("board-content");
+    box.innerHTML = "⏳ Đang tải danh sách học sinh làm bài...";
+    try {
+      const res = await fetch(API);
+      const rows = await res.json();
+      if (!rows || rows.length <= 1) {
+        box.innerHTML = "<p>Chưa có học sinh nào nộp bài.</p>";
+        return;
+      }
+      let html = "<table style='width:100%;border-collapse:collapse;font-size:14px;'>";
+      rows.forEach((r, idx) => {
+        const tag = idx === 0 ? "th" : "td";
+        const bg = idx === 0 ? "background:#2563eb;color:#fff;" : (idx % 2 === 0 ? "background:#f8fafc;" : "");
+        html += `<tr style="${bg}">` + r.map(c => `<${tag} style="border:1px solid #cbd5e1;padding:8px;text-align:left;">${c}</${tag}>`).join("") + "</tr>";
+      });
+      html += "</table>";
+      box.innerHTML = html;
+    } catch (e) {
+      box.innerHTML = "<p style='color:red;'>Không tải được dữ liệu. Cô kiểm tra lại quyền 'Bất kỳ ai' trong Apps Script nhé!</p>";
+    }
+  };
+
+  // 2. Tự động gửi điểm khi học sinh hoàn thành bài
   setInterval(() => {
-    const bodyText = document.body.innerText || "";
-    if (bodyText.includes("Báo Cáo Kết Quả Chuyến Bay")) {
-      const nameMatch = bodyText.match(/Phi hành gia:\s*(.+?)\s*-\s*Lớp/i);
-      const clsMatch = bodyText.match(/-\s*Lớp\s*([^\n\r]+)/i);
-      const weekMatch = bodyText.match(/Tuần\s*(\d+)/i);
-      
-      const reportPart = bodyText.split("Báo Cáo Kết Quả Chuyến Bay")[1] || "";
-      const lines = reportPart.split("\n").map(l => l.trim()).filter(l => l && !l.includes("Lưu Kết Quả"));
-      const summaryText = lines.slice(0, 4).join(" | ");
+    const text = document.body.innerText || "";
+    if (text.includes("Báo Cáo Kết Quả Chuyến Bay")) {
+      const nameM = text.match(/Phi hành gia:\s*(.+?)\s*-\s*Lớp/i);
+      const clsM = text.match(/-\s*Lớp\s*([^\n\r]+)/i);
+      const weekM = text.match(/Tuần\s*(\d+)/i);
+      const part = text.split("Báo Cáo Kết Quả Chuyến Bay") || "";
+      const lines = part.split("\n").map(l => l.trim()).filter(l => l && !l.includes("Lưu Kết Quả"));
+      const summary = lines.slice(0, 4).join(" | ");
 
-      const studentName = nameMatch ? nameMatch[1].trim() : "Học sinh";
-      const studentClass = clsMatch ? clsMatch[1].trim() : "";
-      const weekNum = weekMatch ? "Tuần " + weekMatch[1] : "Hoàn thành";
+      const name = nameM ? nameM.trim() : "Học sinh";
+      const cls = clsM ? clsM.trim() : "";
+      const week = weekM ? "Tuần " + weekM : "Hoàn thành";
 
-      if (summaryText && studentName !== "Bùi Thị Hoa") {
-        const currentKey = studentName + "_" + weekNum + "_" + summaryText;
-        if (currentKey !== lastSentKey) {
-          lastSentKey = currentKey;
-          fetch(SHEET_URL, {
-            method: "POST",
-            mode: "no-cors",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              name: studentName,
-              cls: studentClass,
-              week: weekNum,
-              math: lines[0] || "",
-              viet: lines[1] || "",
-              eng: lines[2] || "",
-              total: summaryText,
-              stars: "⭐"
-            })
+      if (summary && name !== "Bùi Thị Hoa") {
+        const key = name + "_" + week + "_" + summary;
+        if (key !== lastSent) {
+          lastSent = key;
+          const params = new URLSearchParams({
+            name: name, cls: cls, week: week,
+            math: lines || "", viet: lines || "", eng: lines || "",
+            total: summary, stars: "⭐"
           });
+          new Image().src = API + "?" + params.toString();
         }
       }
     }
