@@ -657,30 +657,29 @@
     }
   };
 
-  // 2. Hàm bóc tách chuẩn xác từng cột điểm
+  // 2. Bóc tách từng cột điểm bằng tên nhóm (không dùng ngoặc vuông)
   function sendScore(isManual) {
     const text = document.body.innerText || "";
-    const nameM = text.match(/Phi hành gia:\s*(.+?)(?:\s*-\s*Lớp|\n|$)/i);
-    const clsM = text.match(/-\s*Lớp\s*([^\n\r|]+)/i);
-    const weekM = text.match(/Tuần\s*(\d+)/i);
-    
-    // Tìm dòng chứa chuỗi điểm dạng: "Tuần 1 4/5 5/5 5/5 14/15 Xuất sắc ☆☆☆"
-    const scoreRowM = text.match(/Tuần\s*\d+\s+(\d+\/\d+)\s+(\d+\/\d+)\s+(\d+\/\d+)\s+(\d+\/\d+)\s+([^\n\r]+)/i);
+    const nameM = text.match(/Phi hành gia:\s*(?<n>.+?)(?:\s*-\s*Lớp|\n|$)/i);
+    const clsM = text.match(/-\s*Lớp\s*(?<c>[^\n\r|]+)/i);
+    const weekM = text.match(/Tuần\s*(?<w>\d+)/i);
+    const scoreM = text.match(/Tuần\s*\d+\s+(?<m>\d+\/\d+)\s+(?<v>\d+\/\d+)\s+(?<e>\d+\/\d+)\s+(?<t>\d+\/\d+)\s+(?<s>[^\n\r]+)/i);
 
-    const name = nameM ? nameM[1].trim() : "Học sinh";
-    const cls = clsM ? clsM[1].trim() : "";
-    const week = weekM ? "Tuần " + weekM[1] : "";
-    const mathScore = scoreRowM ? scoreRowM[1] : "";
-    const vietScore = scoreRowM ? scoreRowM[2] : "";
-    const engScore = scoreRowM ? scoreRowM[3] : "";
-    const totalScore = scoreRowM ? scoreRowM[4] : "";
-    const rankStar = scoreRowM ? scoreRowM[5].trim() : "⭐";
+    if (!scoreM || !scoreM.groups) return;
 
-    if (!totalScore) return;
+    const name = nameM && nameM.groups ? nameM.groups.n.trim() : "Học sinh";
+    const cls = clsM && clsM.groups ? clsM.groups.c.trim() : "";
+    const week = weekM && weekM.groups ? "Tuần " + weekM.groups.w : "";
+    const mathScore = scoreM.groups.m;
+    const vietScore = scoreM.groups.v;
+    const engScore = scoreM.groups.e;
+    const totalScore = scoreM.groups.t;
+    const rankStar = scoreM.groups.s.trim();
+
     if (!isManual && name === "Bùi Thị Hoa") return;
 
     const recordKey = name + "_" + cls + "_" + week + "_" + totalScore;
-    if (!isManual && sentRecords[recordKey]) return;
+    if (!isManual && sentRecords.hasOwnProperty(recordKey)) return;
 
     sentRecords[recordKey] = true;
     localStorage.setItem("hoa_sent_records", JSON.stringify(sentRecords));
@@ -701,7 +700,6 @@
     });
   }
 
-  // Tự động gửi 1 lần duy nhất khi hiện bảng tổng kết
   setInterval(() => {
     const text = document.body.innerText || "";
     if (/Tuần\s*\d+\s+\d+\/\d+\s+\d+\/\d+\s+\d+\/\d+\s+\d+\/\d+/i.test(text)) {
@@ -709,7 +707,6 @@
     }
   }, 2000);
 
-  // Nút nộp thủ công bên cạnh nút Bảng Điểm Lớp
   const sendBtn = document.createElement("button");
   sendBtn.innerHTML = "📤 Nộp Điểm Cho Cô";
   sendBtn.style.cssText = "position:fixed;bottom:16px;right:175px;z-index:9999;background:#10b981;color:#fff;border:none;padding:10px 16px;border-radius:99px;font-weight:bold;cursor:pointer;box-shadow:0 4px 12px rgba(0,0,0,0.3);font-family:sans-serif;";
