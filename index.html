@@ -663,25 +663,37 @@
     this.style.background = soundOn ? "#8b5cf6" : "#64748b";
     if (soundOn) sfx.click();
   };
-  const certModal = document.createElement("div");
-  certModal.style.cssText = "display:none;position:fixed;inset:0;background:rgba(0,0,0,0.8);z-index:10001;padding:15px;overflow:auto;font-family:sans-serif;";
-  certModal.innerHTML = '<div style="max-width:760px;margin:15px auto;background:#fff;border-radius:16px;padding:16px;">' +
-    '<div id="cert-print-area" style="border:10px double #d97706;border-radius:12px;padding:28px 24px;background:radial-gradient(circle at center,#fffbeb 0%,#fef3c7 100%);text-align:center;color:#1e293b;">' +
-    '<div style="font-size:0.95rem;font-weight:bold;color:#b45309;">TRƯỜNG TIỂU HỌC TRẦN LIỄU • DỰ ÁN HỌC LIỆU SỐ LỚP 3</div>' +
-    '<div style="font-size:2.4rem;margin:8px 0;">🏅🚀🌟</div>' +
-    '<h2 style="margin:4px 0;color:#991b1b;font-size:1.85rem;">GIẤY CHỨNG NHẬN</h2>' +
-    '<div style="font-size:1.15rem;font-weight:bold;color:#1d4ed8;margin-bottom:14px;">PHI HÀNH GIA NHÍ CHINH PHỤC VŨ TRỤ TRI THỨC</div>' +
-    '<p style="margin:6px 0;font-size:1.05rem;">Chúc mừng em:</p>' +
-    '<div id="cert-st-name" style="font-size:1.8rem;font-weight:bold;color:#0f172a;border-bottom:2px dashed #d97706;display:inline-block;padding:2px 28px;margin:4px 0;"></div>' +
-    '<div id="cert-st-class" style="font-size:1.1rem;font-weight:bold;color:#334155;margin-top:4px;"></div>' +
-    '<p id="cert-st-detail" style="font-size:1.08rem;line-height:1.6;max-width:580px;margin:14px auto;"></p>' +
-    '<div style="display:flex;justify-content:space-between;align-items:flex-end;margin-top:24px;padding:0 20px;flex-wrap:wrap;gap:15px;">' +
-    '<div style="text-align:left;font-size:0.9rem;color:#475569;"><div>Ngày cấp: <span id="cert-date"></span></div><div>Mã hành trình: <b>VTTT-L3</b></div></div>' +
-    '<div style="text-align:center;"><div style="font-size:0.95rem;font-weight:bold;color:#1e3a8a;">GIÁO VIÊN HƯỚNG DẪN</div><div style="font-size:1.4rem;margin:6px 0;color:#dc2626;">✍️</div><div style="font-size:1.1rem;font-weight:bold;color:#0f172a;">Cô giáo Bùi Thị Hoa</div></div>' +
-    '</div></div>' +
+    const certModal = document.createElement("div");
+  certModal.style.cssText = "display:none;position:fixed;inset:0;background:rgba(9,13,26,0.88);z-index:10001;padding:15px;overflow:auto;font-family:sans-serif;backdrop-filter:blur(4px);";
+  certModal.innerHTML = '<div style="max-width:800px;margin:10px auto;background:#1e293b;border-radius:20px;padding:14px;box-shadow:0 20px 50px rgba(0,0,0,0.6);">' +
+    '<div id="cert-print-area" style="position:relative;border-radius:16px;padding:34px 28px;background:radial-gradient(circle at 20% 20%,#1e1b4b 0%,#0f172a 55%,#020617 100%);border:4px solid #fbbf24;box-shadow:inset 0 0 0 6px rgba(251,191,36,0.25);text-align:center;color:#f8fafc;overflow:hidden;">' +
+    '<div style="position:absolute;top:14px;left:18px;color:#fde047;font-size:14px;opacity:0.8;">✦ &nbsp;&nbsp;&nbsp; ✧ &nbsp;&nbsp; ★</div>' +
+    '<div style="position:absolute;top:14px;right:18px;color:#fde047;font-size:14px;opacity:0.8;">★ &nbsp;&nbsp; ✧ &nbsp;&nbsp;&nbsp; ✦</div>' +
+    '<div style="display:inline-block;background:rgba(251,191,36,0.15);border:1px solid #fbbf24;color:#fde047;padding:5px 22px;border-radius:99px;font-size:0.9rem;font-weight:bold;letter-spacing:1.2px;margin-bottom:12px;">TRƯỜNG TIỂU HỌC TRẦN LIỄU</div>' +
+    '<div style="margin:6px auto 10px;width:82px;height:82px;border-radius:50%;background:linear-gradient(135deg,#f59e0b,#d97706);display:flex;align-items:center;justify-content:center;box-shadow:0 0 25px rgba(245,158,11,0.6);border:3px solid #fef08a;">' +
+    '<svg width="46" height="46" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09z"/><path d="m12 15-3-3a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.35 22.35 0 0 1-4 2z"/><path d="M9 12H4s.55-3.03 2-4c1.62-1.08 5 0 5 0"/><path d="M12 15v5s3.03-.55 4-2c1.08-1.62 0-5 0-5"/></svg>' +
+    '</div>' +
+    '<h2 style="margin:4px 0;color:#fde047;font-size:2rem;letter-spacing:2px;text-shadow:0 2px 10px rgba(253,224,71,0.4);">CHỨNG NHẬN PHI HÀNH GIA</h2>' +
+    '<div style="display:inline-block;background:linear-gradient(90deg,#2563eb,#7c3aed);color:#fff;padding:5px 24px;border-radius:6px;font-size:0.95rem;font-weight:bold;letter-spacing:1px;margin:4px 0 16px;">CHINH PHỤC VŨ TRỤ TRI THỨC</div>' +
+    '<div style="font-size:1rem;color:#cbd5e1;">Chúc mừng em:</div>' +
+    '<div id="cert-st-name" style="font-size:2rem;font-weight:bold;color:#ffffff;margin:6px 0;letter-spacing:1px;text-shadow:0 2px 12px rgba(56,189,248,0.6);"></div>' +
+    '<div id="cert-st-class" style="display:inline-block;background:rgba(56,189,248,0.18);border:1px solid #38bdf8;color:#7dd3fc;padding:3px 16px;border-radius:99px;font-size:0.95rem;font-weight:bold;margin-bottom:14px;"></div>' +
+    '<div id="cert-st-detail" style="background:rgba(255,255,255,0.07);border:1px solid rgba(255,255,255,0.15);border-radius:12px;padding:14px 20px;max-width:600px;margin:0 auto 20px;font-size:1.05rem;line-height:1.65;color:#e2e8f0;"></div>' +
+    '<div style="display:flex;justify-content:space-between;align-items:center;padding:0 18px;flex-wrap:wrap;gap:15px;">' +
+    '<div style="text-align:left;font-size:0.88rem;color:#94a3b8;line-height:1.6;">' +
+    '<div>Ngày cấp: <b style="color:#f8fafc;" id="cert-date"></b></div>' +
+    '<div>Mã hành trình: <b style="color:#fde047;">VTTT-L3</b></div>' +
+    '</div>' +
+    '<div style="width:74px;height:74px;border-radius:50%;border:2px dashed #fbbf24;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#fde047;font-size:0.68rem;font-weight:bold;transform:rotate(-12deg);opacity:0.9;">' +
+    '<span>HOÀN THÀNH</span><span style="font-size:0.85rem;margin:2px 0;">★ 100% ★</span><span>XUẤT SẮC</span>' +
+    '</div>' +
+    '<div style="text-align:center;">' +
+    '<div style="font-family:cursive;font-size:1.25rem;color:#fde047;margin-bottom:2px;">Cô giáo</div>' +
+    '<div style="font-size:1.1rem;font-weight:bold;color:#ffffff;">Bùi Thị Hoa</div>' +
+    '</div></div></div>' +
     '<div style="display:flex;justify-content:center;gap:12px;margin-top:14px;">' +
-    '<button id="btn-print-cert" style="background:#2563eb;color:#fff;border:none;padding:10px 20px;border-radius:10px;font-weight:bold;cursor:pointer;">🖨️ In / Lưu Ảnh Giấy Khen</button>' +
-    '<button id="btn-close-cert" style="background:#ef4444;color:#fff;border:none;padding:10px 20px;border-radius:10px;font-weight:bold;cursor:pointer;">Đóng ✖</button>' +
+    '<button id="btn-print-cert" style="background:linear-gradient(90deg,#f59e0b,#d97706);color:#fff;border:none;padding:10px 22px;border-radius:10px;font-weight:bold;cursor:pointer;box-shadow:0 4px 12px rgba(245,158,11,0.4);">🖨️ In / Lưu Ảnh Giấy Khen</button>' +
+    '<button id="btn-close-cert" style="background:#ef4444;color:#fff;border:none;padding:10px 22px;border-radius:10px;font-weight:bold;cursor:pointer;">Đóng ✖</button>' +
     '</div></div>';
   document.body.appendChild(certModal);
   document.getElementById("btn-close-cert").onclick = function() { certModal.style.display = "none"; };
@@ -703,7 +715,7 @@
     const rank = tot >= 13 ? "Xuất sắc ⭐⭐⭐" : (tot >= 9 ? "Giỏi ⭐⭐" : (tot >= 5 ? "Khá ⭐" : "Hoàn thành nhiệm vụ 🌟"));
     document.getElementById("cert-st-name").innerText = name;
     document.getElementById("cert-st-class").innerText = "Học sinh lớp: " + cls;
-    document.getElementById("cert-st-detail").innerHTML = "Đã hoàn thành chặng bay <b>Tuần " + w + "</b> với tổng điểm <b>" + tot + "/15</b><br>(Toán: <b>" + m + "/5</b> • Tiếng Việt: <b>" + v + "/5</b> • Tiếng Anh: <b>" + e + "/5</b>)<br>Danh hiệu: <b>" + rank + "</b>";
+    document.getElementById("cert-st-detail").innerHTML = "Đã hoàn thành xuất sắc chặng bay <b style='color:#fde047;'>Tuần " + w + "</b> với tổng điểm <b style='color:#38bdf8;'>" + tot + "/15</b><br>(Toán: <b>" + m + "/5</b> • Tiếng Việt: <b>" + v + "/5</b> • Tiếng Anh: <b>" + e + "/5</b>)<br>- Danh hiệu: <b style='color:#fde047;'>" + rank + "</b>";
     document.getElementById("cert-date").innerText = new Date().toLocaleDateString("vi-VN");
     certModal.style.display = "block";
     sfx.win();
