@@ -608,13 +608,12 @@
 </script>
 
 
-</body></html>
 <script>
 (function() {
   const ID = "AKfycbxEXZQs7AUKRrcDsgpsGfyRyGAic-PW_jNDXoHgjnFlKRyX4qRYuvLM8WR0VRGAwQ";
   const API = ["https://script", "google", "com/macros/s/" + ID + "/exec"].join(".");
   let sentRecords = JSON.parse(localStorage.getItem("hoa_sent_records") || "{}");
-  let savedPass = ""; // Lưu tạm mật khẩu trong phiên làm việc để chọn tuần không phải nhập lại
+  let savedPass = "";
 
   // 1. Nút xem Bảng Điểm Lớp
   const btn = document.createElement("button");
@@ -622,7 +621,6 @@
   btn.style.cssText = "position:fixed;bottom:16px;right:16px;z-index:9999;background:#f59e0b;color:#fff;border:none;padding:10px 16px;border-radius:99px;font-weight:bold;cursor:pointer;box-shadow:0 4px 12px rgba(0,0,0,0.3);font-family:sans-serif;";
   document.body.appendChild(btn);
 
-  // Tạo danh sách lựa chọn từ Tổng Hợp đến Tuần 35
   let weekOptions = `<option value="Tổng Hợp">📋 Tất cả các tuần (Tổng Hợp)</option>`;
   for (let i = 1; i <= 35; i++) {
     weekOptions += `<option value="Tuần ${i}">🪐 Tuần ${i}</option>`;
@@ -647,7 +645,6 @@
   document.getElementById("close-board").onclick = () => modal.style.display = "none";
   const weekFilter = document.getElementById("week-filter");
 
-  // Hàm tải dữ liệu bảng điểm theo tuần và mật khẩu
   async function loadScoreBoard(weekName) {
     const box = document.getElementById("board-content");
     box.innerHTML = `⏳ Đang tải bảng điểm <b>${weekName}</b>...`;
@@ -681,10 +678,8 @@
     }
   }
 
-  // Khi cô đổi tuần trong hộp chọn
   weekFilter.onchange = () => loadScoreBoard(weekFilter.value);
 
-  // Khi bấm nút Bảng Điểm Lớp -> Hỏi mật khẩu
   btn.onclick = () => {
     if (!savedPass) {
       const inputPass = prompt("🔒 Vui lòng nhập mật khẩu giáo viên để xem bảng điểm:");
@@ -695,30 +690,32 @@
     loadScoreBoard(weekFilter.value);
   };
 
-  // 2. Bóc tách chính xác số Tuần và từng cột điểm khi học sinh nộp bài
+  // 2. Gửi điểm chính xác từ biến gốc của bài thi (cw.w, subScore)
   function sendScore(isManual) {
-    const text = document.body.innerText || "";
-    const nameM = text.match(/Phi hành gia:\s*(?<n>.+?)(?:\s*-\s*Lớp|\n|$)/i);
-    const clsM = text.match(/-\s*Lớp\s*(?<c>[^\n\r|]+)/i);
-    
-    // Lấy số tuần gắn liền trực tiếp với dòng kết quả điểm (khắc phục triệt để lỗi luôn báo Tuần 1)
-    const scoreM = text.match(/Tuần\s*(?<w>\d+)\s+(?<m>\d+\/\d+)\s+(?<v>\d+\/\d+)\s+(?<e>\d+\/\d+)\s+(?<t>\d+\/\d+)\s+(?<s>[^\n\r]+)/i);
-
-    if (!scoreM || !scoreM.groups) {
-      if (isManual) alert("⚠️ Con hãy hoàn thành hết 15 câu hỏi của tuần để hiện bảng điểm rồi mới bấm nộp nhé!");
+    // Kiểm tra xem màn hình kết quả bài thi đã mở chưa
+    const resScreen = document.getElementById("res-screen");
+    if (!resScreen || resScreen.style.display === "none") {
+      if (isManual) alert("⚠️ Con hãy hoàn thành hết 15 câu hỏi của tuần để hiện màn hình kết quả rồi mới bấm nộp nhé!");
       return;
     }
 
-    const name = nameM && nameM.groups ? nameM.groups.n.trim() : "Học sinh";
-    const cls = clsM && clsM.groups ? clsM.groups.c.trim() : "";
-    const week = "Tuần " + scoreM.groups.w;
-    const mathScore = scoreM.groups.m;
-    const vietScore = scoreM.groups.v;
-    const engScore = scoreM.groups.e;
-    const totalScore = scoreM.groups.t;
-    const rankStar = scoreM.groups.s.trim();
+    const name = (typeof user !== "undefined" && user.name) ? user.name.trim() : "Học sinh";
+    const cls = (typeof user !== "undefined" && user.cls) ? user.cls.trim() : "";
+    const weekNum = (typeof cw !== "undefined" && cw.w) ? cw.w : 1;
+    const week = "Tuần " + weekNum;
 
-    const recordKey = name + "_" + cls + "_" + week + "_" + totalScore;
+    const m = (typeof subScore !== "undefined" && subScore["Toán"] !== undefined) ? subScore["Toán"] : 0;
+    const v = (typeof subScore !== "undefined" && subScore["Tiếng Việt"] !== undefined) ? subScore["Tiếng Việt"] : 0;
+    const e = (typeof subScore !== "undefined" && subScore["Tiếng Anh"] !== undefined) ? subScore["Tiếng Anh"] : 0;
+    const tot = m + v + e;
+
+    const mathScore = m + "/5";
+    const vietScore = v + "/5";
+    const engScore = e + "/5";
+    const totalScore = tot + "/15";
+    const starText = tot >= 13 ? "Xuất sắc ⭐⭐⭐" : (tot >= 9 ? "Giỏi ⭐⭐" : (tot >= 5 ? "Khá ⭐" : "Cần cố gắng"));
+
+    const recordKey = name + "_" + cls + "_" + week + "_" + totalScore + "_" + m + "_" + v + "_" + e;
     if (!isManual && sentRecords.hasOwnProperty(recordKey)) return;
 
     sentRecords[recordKey] = true;
@@ -732,7 +729,7 @@
       viet: vietScore,
       eng: engScore,
       total: totalScore,
-      stars: rankStar
+      stars: starText
     });
 
     fetch(API + "?" + params.toString(), { mode: "no-cors" }).then(() => {
@@ -740,15 +737,15 @@
     });
   }
 
-  // Tự động gửi điểm sau mỗi 2 giây khi hiện bảng tổng kết
+  // Tự động gửi điểm ngay khi học sinh hoàn thành tuần học (màn hình res-screen hiện ra)
   setInterval(() => {
-    const text = document.body.innerText || "";
-    if (/Tuần\s*\d+\s+\d+\/\d+\s+\d+\/\d+\s+\d+\/\d+\s+\d+\/\d+/i.test(text)) {
+    const resScreen = document.getElementById("res-screen");
+    if (resScreen && resScreen.style.display !== "none") {
       sendScore(false);
     }
-  }, 2000);
+  }, 1500);
 
-  // Giữ nguyên nút Nộp Điểm Cho Cô ở góc dưới
+  // Nút Nộp Điểm Cho Cô
   const sendBtn = document.createElement("button");
   sendBtn.innerHTML = "📤 Nộp Điểm Cho Cô";
   sendBtn.style.cssText = "position:fixed;bottom:16px;right:175px;z-index:9999;background:#10b981;color:#fff;border:none;padding:10px 16px;border-radius:99px;font-weight:bold;cursor:pointer;box-shadow:0 4px 12px rgba(0,0,0,0.3);font-family:sans-serif;";
@@ -756,3 +753,5 @@
   document.body.appendChild(sendBtn);
 })();
 </script>
+</body>
+</html>
