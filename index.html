@@ -657,11 +657,66 @@
     '<button id="btn-board-open" style="background:#f59e0b;color:#fff;border:none;padding:9px 14px;border-radius:99px;font-weight:bold;cursor:pointer;box-shadow:0 4px 12px rgba(0,0,0,0.25);">📊 Bảng Điểm Lớp</button>';
   document.body.appendChild(bar);
 
+  let bgmTimer = null;
+  let bgmStep = 0;
+  const bgmNotes = [261.63, 329.63, 392.00, 493.88, 523.25, 493.88, 392.00, 329.63, 293.66, 349.23, 440.00, 523.25, 392.00, 329.63, 293.66, 392.00];
+
+  function startBgm() {
+    if (!soundOn || bgmTimer) return;
+    try {
+      if (!audioCtx) audioCtx = new AudioCtx();
+      if (audioCtx.state === "suspended") audioCtx.resume();
+    } catch (e) {}
+    bgmTimer = setInterval(function() {
+      if (!soundOn) return;
+      try {
+        if (!audioCtx) audioCtx = new AudioCtx();
+        if (audioCtx.state === "suspended") audioCtx.resume();
+        if (audioCtx.state !== "running") return;
+        const now = audioCtx.currentTime;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(bgmNotes[bgmStep % bgmNotes.length], now);
+        gain.gain.setValueAtTime(0.035, now);
+        gain.gain.exponentialRampToValueAtTime(0.0008, now + 0.55);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(now);
+        osc.stop(now + 0.55);
+        bgmStep++;
+      } catch (e) {}
+    }, 600);
+  }
+
+  function stopBgm() {
+    if (bgmTimer) {
+      clearInterval(bgmTimer);
+      bgmTimer = null;
+    }
+  }
+
+  // Thử phát ngay khi mở web & kích hoạt ngay ở cú chạm đầu tiên của người dùng
+  startBgm();
+  ["click", "touchstart", "keydown"].forEach(function(evt) {
+    document.addEventListener(evt, function unlockAudio() {
+      if (soundOn) startBgm();
+      if (audioCtx && audioCtx.state === "running") {
+        document.removeEventListener(evt, unlockAudio);
+      }
+    }, { passive: true });
+  });
+
   document.getElementById("btn-sound-toggle").onclick = function() {
     soundOn = !soundOn;
     this.innerHTML = soundOn ? "🔊 Âm thanh: Bật" : "🔇 Âm thanh: Tắt";
     this.style.background = soundOn ? "#8b5cf6" : "#64748b";
-    if (soundOn) sfx.click();
+    if (soundOn) {
+      startBgm();
+      sfx.click();
+    } else {
+      stopBgm();
+    }
   };
     const certModal = document.createElement("div");
   certModal.style.cssText = "display:none;position:fixed;inset:0;background:rgba(9,13,26,0.88);z-index:10001;padding:15px;overflow:auto;font-family:sans-serif;backdrop-filter:blur(4px);";
