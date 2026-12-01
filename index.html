@@ -613,144 +613,201 @@
   const ID = "AKfycbxEXZQs7AUKRrcDsgpsGfyRyGAic-PW_jNDXoHgjnFlKRyX4qRYuvLM8WR0VRGAwQ";
   const API = ["https://script", "google", "com/macros/s/" + ID + "/exec"].join(".");
   let sentRecords = JSON.parse(localStorage.getItem("hoa_sent_records") || "{}");
-  let savedPass = "";
+  let savedPass = "", currentTableData = [], soundOn = true, lastCertShown = "";
 
-  // 1. Nút xem Bảng Điểm Lớp
-  const btn = document.createElement("button");
-  btn.innerHTML = "📊 Bảng Điểm Lớp";
-  btn.style.cssText = "position:fixed;bottom:16px;right:16px;z-index:9999;background:#f59e0b;color:#fff;border:none;padding:10px 16px;border-radius:99px;font-weight:bold;cursor:pointer;box-shadow:0 4px 12px rgba(0,0,0,0.3);font-family:sans-serif;";
-  document.body.appendChild(btn);
-
-  let weekOptions = `<option value="Tổng Hợp">📋 Tất cả các tuần (Tổng Hợp)</option>`;
-  for (let i = 1; i <= 35; i++) {
-    weekOptions += `<option value="Tuần ${i}">🪐 Tuần ${i}</option>`;
-  }
-
-  const modal = document.createElement("div");
-  modal.style.cssText = "display:none;position:fixed;inset:0;background:rgba(0,0,0,0.75);z-index:10000;padding:20px;overflow:auto;font-family:sans-serif;";
-  modal.innerHTML = `<div style="background:#fff;max-width:900px;margin:20px auto;border-radius:16px;padding:20px;color:#1e293b;">
-    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;flex-wrap:wrap;gap:10px;">
-      <h2 style="margin:0;color:#0f172a;">📊 Kết Quả Học Tập Lớp 3 - Cô Bùi Hoa</h2>
-      <div style="display:flex;gap:8px;align-items:center;">
-        <select id="week-filter" style="padding:6px 12px;border-radius:8px;border:2px solid #3b82f6;font-weight:bold;color:#1e3a8A;cursor:pointer;">
-          ${weekOptions}
-        </select>
-        <button id="close-board" style="background:#ef4444;color:#fff;border:none;padding:7px 14px;border-radius:8px;cursor:pointer;font-weight:bold;">Đóng ✖</button>
-      </div>
-    </div>
-    <div id="board-content" style="overflow-x:auto;">Đang tải dữ liệu...</div>
-  </div>`;
-  document.body.appendChild(modal);
-
-  document.getElementById("close-board").onclick = () => modal.style.display = "none";
-  const weekFilter = document.getElementById("week-filter");
-
-  async function loadScoreBoard(weekName) {
-    const box = document.getElementById("board-content");
-    box.innerHTML = `⏳ Đang tải bảng điểm <b>${weekName}</b>...`;
+  const AudioCtx = window.AudioContext || window.webkitAudioContext;
+  let audioCtx = null;
+  function playTone(freqs, durs, type, vol) {
+    if (!soundOn) return;
     try {
-      const url = `${API}?pass=${encodeURIComponent(savedPass)}&week=${encodeURIComponent(weekName)}`;
-      const res = await fetch(url);
-      const data = await res.json();
-
-      if (data && data.error === "SAI_MAT_KHAU") {
-        savedPass = "";
-        modal.style.display = "none";
-        alert("❌ Mật khẩu không chính xác! Cô vui lòng thử lại.");
-        return;
-      }
-
-      if (!data || data.length <= 1) {
-        box.innerHTML = `<p style="text-align:center;padding:20px;color:#64748b;">Chưa có học sinh nào nộp bài ở <b>${weekName}</b>.</p>`;
-        return;
-      }
-
-      let html = "<table style='width:100%;border-collapse:collapse;font-size:14px;'>";
-      data.forEach((r, idx) => {
-        const bg = idx === 0 ? "#dbeafe" : (idx % 2 === 0 ? "#f8fafc" : "#ffffff");
-        const tag = idx === 0 ? "th" : "td";
-        html += `<tr style="background:${bg};">` + r.map(c => `<${tag} style="border:1px solid #cbd5e1;padding:8px;text-align:center;">${c}</${tag}>`).join("") + "</tr>";
+      if (!audioCtx) audioCtx = new AudioCtx();
+      if (audioCtx.state === "suspended") audioCtx.resume();
+      let now = audioCtx.currentTime;
+      freqs.forEach(function(f, i) {
+        const osc = audioCtx.createOscillator(), gain = audioCtx.createGain();
+        osc.type = type || "sine"; osc.frequency.setValueAtTime(f, now);
+        gain.gain.setValueAtTime(vol || 0.15, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + durs[i]);
+        osc.connect(gain); gain.connect(audioCtx.destination);
+        osc.start(now); osc.stop(now + durs[i]); now += durs[i] * 0.85;
       });
-      html += "</table>";
-      box.innerHTML = html;
-    } catch (e) {
-      box.innerHTML = "<p style='color:red;'>Lỗi tải dữ liệu! Cô kiểm tra lại kết nối mạng nhé.</p>";
-    }
+    } catch (e) {}
   }
-
-  weekFilter.onchange = () => loadScoreBoard(weekFilter.value);
-
-  btn.onclick = () => {
-    if (!savedPass) {
-      const inputPass = prompt("🔒 Vui lòng nhập mật khẩu giáo viên để xem bảng điểm:");
-      if (!inputPass) return;
-      savedPass = inputPass.trim();
-    }
-    modal.style.display = "block";
-    loadScoreBoard(weekFilter.value);
+  const sfx = {
+    click: function() { playTone([600], [0.06], "sine", 0.08); },
+    correct: function() { playTone([523.25, 659.25, 783.99, 1046.5], [0.1, 0.1, 0.1, 0.25], "triangle", 0.18); },
+    wrong: function() { playTone([250, 180], [0.15, 0.25], "sawtooth", 0.1); },
+    win: function() { playTone([523.25, 659.25, 783.99, 1046.5, 783.99, 1046.5], [0.12, 0.12, 0.12, 0.2, 0.12, 0.4], "triangle", 0.2); }
   };
+  document.addEventListener("click", function(e) {
+    const t = e.target.closest("button"); if (!t) return;
+    setTimeout(function() {
+      if (t.classList.contains("opt")) {
+        if (t.classList.contains("ok")) sfx.correct();
+        else if (t.classList.contains("no")) sfx.wrong();
+      } else { sfx.click(); }
+    }, 30);
+  });
 
-  // 2. Gửi điểm chính xác từ biến gốc của bài thi (cw.w, subScore)
-  function sendScore(isManual) {
-    // Kiểm tra xem màn hình kết quả bài thi đã mở chưa
-    const resScreen = document.getElementById("res-screen");
-    if (!resScreen || resScreen.style.display === "none") {
-      if (isManual) alert("⚠️ Con hãy hoàn thành hết 15 câu hỏi của tuần để hiện màn hình kết quả rồi mới bấm nộp nhé!");
+  const bar = document.createElement("div");
+  bar.style.cssText = "position:fixed;bottom:14px;right:14px;z-index:9999;display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;font-family:sans-serif;";
+  bar.innerHTML = '<button id="btn-sound-toggle" style="background:#8b5cf6;color:#fff;border:none;padding:9px 14px;border-radius:99px;font-weight:bold;cursor:pointer;box-shadow:0 4px 12px rgba(0,0,0,0.25);">🔊 Âm thanh: Bật</button>' +
+    '<button id="btn-cert-open" style="background:#ec4899;color:#fff;border:none;padding:9px 14px;border-radius:99px;font-weight:bold;cursor:pointer;box-shadow:0 4px 12px rgba(0,0,0,0.25);">🏆 Giấy Chứng Nhận</button>' +
+    '<button id="btn-send-manual" style="background:#10b981;color:#fff;border:none;padding:9px 14px;border-radius:99px;font-weight:bold;cursor:pointer;box-shadow:0 4px 12px rgba(0,0,0,0.25);">📤 Nộp Điểm</button>' +
+    '<button id="btn-board-open" style="background:#f59e0b;color:#fff;border:none;padding:9px 14px;border-radius:99px;font-weight:bold;cursor:pointer;box-shadow:0 4px 12px rgba(0,0,0,0.25);">📊 Bảng Điểm Lớp</button>';
+  document.body.appendChild(bar);
+
+  document.getElementById("btn-sound-toggle").onclick = function() {
+    soundOn = !soundOn;
+    this.innerHTML = soundOn ? "🔊 Âm thanh: Bật" : "🔇 Âm thanh: Tắt";
+    this.style.background = soundOn ? "#8b5cf6" : "#64748b";
+    if (soundOn) sfx.click();
+  };
+  const certModal = document.createElement("div");
+  certModal.style.cssText = "display:none;position:fixed;inset:0;background:rgba(0,0,0,0.8);z-index:10001;padding:15px;overflow:auto;font-family:sans-serif;";
+  certModal.innerHTML = '<div style="max-width:760px;margin:15px auto;background:#fff;border-radius:16px;padding:16px;">' +
+    '<div id="cert-print-area" style="border:10px double #d97706;border-radius:12px;padding:28px 24px;background:radial-gradient(circle at center,#fffbeb 0%,#fef3c7 100%);text-align:center;color:#1e293b;">' +
+    '<div style="font-size:0.95rem;font-weight:bold;color:#b45309;">TRƯỜNG TIỂU HỌC TRẦN LIỄU • DỰ ÁN HỌC LIỆU SỐ LỚP 3</div>' +
+    '<div style="font-size:2.4rem;margin:8px 0;">🏅🚀🌟</div>' +
+    '<h2 style="margin:4px 0;color:#991b1b;font-size:1.85rem;">GIẤY CHỨNG NHẬN</h2>' +
+    '<div style="font-size:1.15rem;font-weight:bold;color:#1d4ed8;margin-bottom:14px;">PHI HÀNH GIA NHÍ CHINH PHỤC VŨ TRỤ TRI THỨC</div>' +
+    '<p style="margin:6px 0;font-size:1.05rem;">Chúc mừng em:</p>' +
+    '<div id="cert-st-name" style="font-size:1.8rem;font-weight:bold;color:#0f172a;border-bottom:2px dashed #d97706;display:inline-block;padding:2px 28px;margin:4px 0;"></div>' +
+    '<div id="cert-st-class" style="font-size:1.1rem;font-weight:bold;color:#334155;margin-top:4px;"></div>' +
+    '<p id="cert-st-detail" style="font-size:1.08rem;line-height:1.6;max-width:580px;margin:14px auto;"></p>' +
+    '<div style="display:flex;justify-content:space-between;align-items:flex-end;margin-top:24px;padding:0 20px;flex-wrap:wrap;gap:15px;">' +
+    '<div style="text-align:left;font-size:0.9rem;color:#475569;"><div>Ngày cấp: <span id="cert-date"></span></div><div>Mã hành trình: <b>VTTT-L3</b></div></div>' +
+    '<div style="text-align:center;"><div style="font-size:0.95rem;font-weight:bold;color:#1e3a8a;">GIÁO VIÊN HƯỚNG DẪN</div><div style="font-size:1.4rem;margin:6px 0;color:#dc2626;">✍️</div><div style="font-size:1.1rem;font-weight:bold;color:#0f172a;">Cô giáo Bùi Thị Hoa</div></div>' +
+    '</div></div>' +
+    '<div style="display:flex;justify-content:center;gap:12px;margin-top:14px;">' +
+    '<button id="btn-print-cert" style="background:#2563eb;color:#fff;border:none;padding:10px 20px;border-radius:10px;font-weight:bold;cursor:pointer;">🖨️ In / Lưu Ảnh Giấy Khen</button>' +
+    '<button id="btn-close-cert" style="background:#ef4444;color:#fff;border:none;padding:10px 20px;border-radius:10px;font-weight:bold;cursor:pointer;">Đóng ✖</button>' +
+    '</div></div>';
+  document.body.appendChild(certModal);
+  document.getElementById("btn-close-cert").onclick = function() { certModal.style.display = "none"; };
+  document.getElementById("btn-print-cert").onclick = function() { window.print(); };
+
+  function showCert(manual) {
+    const res = document.getElementById("res-screen");
+    if (!res || res.style.display === "none") {
+      if (manual) alert("⚠️ Con hãy hoàn thành 15 câu hỏi của tuần để nhận Giấy Chứng Nhận nhé!");
       return;
     }
-
-    const name = (typeof user !== "undefined" && user.name) ? user.name.trim() : "Học sinh";
-    const cls = (typeof user !== "undefined" && user.cls) ? user.cls.trim() : "";
-    const weekNum = (typeof cw !== "undefined" && cw.w) ? cw.w : 1;
-    const week = "Tuần " + weekNum;
-
+    const name = (typeof user !== "undefined" && user.name) ? user.name.trim().toUpperCase() : "PHI HÀNH GIA NHÍ";
+    const cls = (typeof user !== "undefined" && user.cls) ? user.cls.trim().toUpperCase() : "3A";
+    const w = (typeof cw !== "undefined" && cw.w) ? cw.w : 1;
     const m = (typeof subScore !== "undefined" && subScore["Toán"] !== undefined) ? subScore["Toán"] : 0;
     const v = (typeof subScore !== "undefined" && subScore["Tiếng Việt"] !== undefined) ? subScore["Tiếng Việt"] : 0;
     const e = (typeof subScore !== "undefined" && subScore["Tiếng Anh"] !== undefined) ? subScore["Tiếng Anh"] : 0;
     const tot = m + v + e;
-
-    const mathScore = m + "/5";
-    const vietScore = v + "/5";
-    const engScore = e + "/5";
-    const totalScore = tot + "/15";
-    const starText = tot >= 13 ? "Xuất sắc ⭐⭐⭐" : (tot >= 9 ? "Giỏi ⭐⭐" : (tot >= 5 ? "Khá ⭐" : "Cần cố gắng"));
-
-    const recordKey = name + "_" + cls + "_" + week + "_" + totalScore + "_" + m + "_" + v + "_" + e;
-    if (!isManual && sentRecords.hasOwnProperty(recordKey)) return;
-
-    sentRecords[recordKey] = true;
-    localStorage.setItem("hoa_sent_records", JSON.stringify(sentRecords));
-
-    const params = new URLSearchParams({
-      name: name,
-      cls: cls,
-      week: week,
-      math: mathScore,
-      viet: vietScore,
-      eng: engScore,
-      total: totalScore,
-      stars: starText
-    });
-
-    fetch(API + "?" + params.toString(), { mode: "no-cors" }).then(() => {
-      if (isManual) alert("✅ Đã lưu điểm " + week + " của " + name + " (" + totalScore + ") cho Cô Bùi Hoa!");
-    });
+    const rank = tot >= 13 ? "Xuất sắc ⭐⭐⭐" : (tot >= 9 ? "Giỏi ⭐⭐" : (tot >= 5 ? "Khá ⭐" : "Hoàn thành nhiệm vụ 🌟"));
+    document.getElementById("cert-st-name").innerText = name;
+    document.getElementById("cert-st-class").innerText = "Học sinh lớp: " + cls;
+    document.getElementById("cert-st-detail").innerHTML = "Đã hoàn thành chặng bay <b>Tuần " + w + "</b> với tổng điểm <b>" + tot + "/15</b><br>(Toán: <b>" + m + "/5</b> • Tiếng Việt: <b>" + v + "/5</b> • Tiếng Anh: <b>" + e + "/5</b>)<br>Danh hiệu: <b>" + rank + "</b>";
+    document.getElementById("cert-date").innerText = new Date().toLocaleDateString("vi-VN");
+    certModal.style.display = "block";
+    sfx.win();
   }
+  document.getElementById("btn-cert-open").onclick = function() { showCert(true); };
+  let weekOpts = '<option value="Tổng Hợp">📋 Tất cả các tuần (Tổng Hợp)</option>';
+  for (let i = 1; i <= 35; i++) weekOpts += '<option value="Tuần ' + i + '">🪐 Tuần ' + i + '</option>';
+  const modal = document.createElement("div");
+  modal.style.cssText = "display:none;position:fixed;inset:0;background:rgba(0,0,0,0.75);z-index:10000;padding:15px;overflow:auto;font-family:sans-serif;";
+  modal.innerHTML = '<div style="background:#fff;max-width:960px;margin:15px auto;border-radius:16px;padding:20px;color:#1e293b;">' +
+    '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;flex-wrap:wrap;gap:10px;border-bottom:2px solid #e2e8f0;padding-bottom:12px;">' +
+    '<h2 style="margin:0;color:#0f172a;font-size:1.3rem;">📊 Quản Lý Lớp 3 - Cô Bùi Thị Hoa</h2>' +
+    '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">' +
+    '<select id="week-filter" style="padding:7px 10px;border-radius:8px;border:2px solid #3b82f6;font-weight:bold;color:#1e3a8a;">' + weekOpts + '</select>' +
+    '<button id="btn-export-excel" style="background:#16a34a;color:#fff;border:none;padding:8px 12px;border-radius:8px;cursor:pointer;font-weight:bold;">📥 Xuất Excel</button>' +
+    '<button id="btn-change-pass" style="background:#6366f1;color:#fff;border:none;padding:8px 12px;border-radius:8px;cursor:pointer;font-weight:bold;">🔑 Đổi Pass</button>' +
+    '<button id="btn-week-maker" style="background:#0284c7;color:#fff;border:none;padding:8px 12px;border-radius:8px;cursor:pointer;font-weight:bold;">📝 Soạn Tuần Mới</button>' +
+    '<button id="close-board" style="background:#ef4444;color:#fff;border:none;padding:8px 12px;border-radius:8px;cursor:pointer;font-weight:bold;">Đóng ✖</button>' +
+    '</div></div>' +
+    '<div id="week-maker-box" style="display:none;background:#f0f9ff;border:2px solid #7dd3fc;border-radius:12px;padding:15px;margin-bottom:15px;">' +
+    '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;"><h3 style="margin:0;color:#0369a1;">📝 Tạo Gói Câu Hỏi Tuần Mới (.json)</h3><button id="close-maker" style="background:#94a3b8;color:#fff;border:none;padding:4px 10px;border-radius:6px;cursor:pointer;">Ẩn</button></div>' +
+    '<div style="display:flex;gap:10px;align-items:center;margin-bottom:10px;flex-wrap:wrap;"><label style="margin:0;font-weight:bold;">Tuần số:</label><input id="maker-week-num" type="number" min="1" max="35" value="2" style="width:70px;padding:6px;border-radius:8px;border:1px solid #cbd5e1;"><button id="btn-gen-template" style="background:#0284c7;color:#fff;border:none;padding:7px 14px;border-radius:8px;cursor:pointer;font-weight:bold;">1. Tạo khung 15 câu</button><button id="btn-download-json" style="background:#16a34a;color:#fff;border:none;padding:7px 14px;border-radius:8px;cursor:pointer;font-weight:bold;">2. Tải file (.json)</button></div>' +
+    '<textarea id="maker-json-area" rows="7" style="width:100%;font-family:monospace;font-size:13px;padding:10px;border-radius:8px;border:1px solid #94a3b8;"></textarea></div>' +
+    '<div id="board-content" style="overflow-x:auto;">Đang tải...</div></div>';
+  document.body.appendChild(modal);
+  document.getElementById("close-board").onclick = function() { modal.style.display = "none"; };
+  const weekFilter = document.getElementById("week-filter");
 
-  // Tự động gửi điểm ngay khi học sinh hoàn thành tuần học (màn hình res-screen hiện ra)
-  setInterval(() => {
-    const resScreen = document.getElementById("res-screen");
-    if (resScreen && resScreen.style.display !== "none") {
-      sendScore(false);
-    }
-  }, 1500);
+  async function loadBoard(wName) {
+    const box = document.getElementById("board-content");
+    box.innerHTML = "⏳ Đang tải <b>" + wName + "</b>...";
+    currentTableData = [];
+    try {
+      const res = await fetch(API + "?pass=" + encodeURIComponent(savedPass) + "&week=" + encodeURIComponent(wName));
+      const data = await res.json();
+      if (data && data.error === "SAI_MAT_KHAU") { savedPass = ""; modal.style.display = "none"; alert("❌ Sai mật khẩu!"); return; }
+      if (!data || data.length <= 1) { box.innerHTML = '<p style="text-align:center;padding:20px;color:#64748b;">Chưa có bài nộp ở <b>' + wName + '</b>.</p>'; return; }
+      currentTableData = data;
+      let html = '<table style="width:100%;border-collapse:collapse;font-size:14px;">';
+      data.forEach(function(r, idx) {
+        const bg = idx === 0 ? "#dbeafe" : (idx % 2 === 0 ? "#f8fafc" : "#ffffff");
+        const tag = idx === 0 ? "th" : "td";
+        html += '<tr style="background:' + bg + ';">' + r.map(function(c) { return '<' + tag + ' style="border:1px solid #cbd5e1;padding:8px;text-align:center;">' + c + '</' + tag + '>'; }).join("") + '</tr>';
+      });
+      box.innerHTML = html + "</table>";
+    } catch (e) { box.innerHTML = '<p style="color:red;">Lỗi tải dữ liệu!</p>'; }
+  }
+  weekFilter.onchange = function() { loadBoard(weekFilter.value); };
+  document.getElementById("btn-board-open").onclick = function() {
+    if (!savedPass) { const p = prompt("🔒 Nhập mật khẩu giáo viên:"); if (!p) return; savedPass = p.trim(); }
+    modal.style.display = "block"; loadBoard(weekFilter.value);
+  };
+  document.getElementById("btn-export-excel").onclick = function() {
+    if (!currentTableData || currentTableData.length <= 1) return alert("⚠️ Chưa có dữ liệu để xuất!");
+    const csv = "\uFEFF" + currentTableData.map(function(r) { return r.map(function(c) { return '"' + String(c).replace(/"/g, '""') + '"'; }).join(","); }).join("\n");
+    const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8;" })); a.download = "BangDiem_" + weekFilter.value.replace(/\s+/g, "_") + ".csv"; a.click();
+  };
+  document.getElementById("btn-change-pass").onclick = async function() {
+    const newP = prompt("🔑 Nhập mật khẩu MỚI (ít nhất 3 ký tự):"); if (!newP || newP.trim().length < 3) return;
+    try {
+      const res = await fetch(API + "?action=changePass&oldPass=" + encodeURIComponent(savedPass) + "&newPass=" + encodeURIComponent(newP.trim()));
+      const d = await res.json();
+      if (d.success) { savedPass = newP.trim(); alert("✅ Đổi mật khẩu thành công: " + savedPass); }
+      else alert("❌ Không đổi được mật khẩu!");
+    } catch (e) { alert("❌ Lỗi kết nối!"); }
+  };
+  const makerBox = document.getElementById("week-maker-box");
+  document.getElementById("btn-week-maker").onclick = function() { makerBox.style.display = makerBox.style.display === "none" ? "block" : "none"; };
+  document.getElementById("close-maker").onclick = function() { makerBox.style.display = "none"; };
+  document.getElementById("btn-gen-template").onclick = function() {
+    const wNum = parseInt(document.getElementById("maker-week-num").value) || 2, q = [];
+    ["Toán", "Tiếng Việt", "Tiếng Anh"].forEach(function(s) {
+      for (let i = 1; i <= 5; i++) q.push({ s: s, h: i === 5, t: "Câu " + s + " " + i + " (Tuần " + wNum + ")...", o: ["A", "B", "C", "D"], a: 0, e: "Giải thích." });
+    });
+    document.getElementById("maker-json-area").value = JSON.stringify([{ w: wNum, q: q }], null, 2);
+  };
+  document.getElementById("btn-download-json").onclick = function() {
+    const c = document.getElementById("maker-json-area").value.trim(); if (!c) return;
+    try {
+      JSON.parse(c);
+      const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([c], { type: "application/json;charset=utf-8" })); a.download = "DuLieu_Tuan" + (document.getElementById("maker-week-num").value || "moi") + ".json"; a.click();
+    } catch (e) { alert("❌ Lỗi cú pháp JSON!"); }
+  };
 
-  // Nút Nộp Điểm Cho Cô
-  const sendBtn = document.createElement("button");
-  sendBtn.innerHTML = "📤 Nộp Điểm Cho Cô";
-  sendBtn.style.cssText = "position:fixed;bottom:16px;right:175px;z-index:9999;background:#10b981;color:#fff;border:none;padding:10px 16px;border-radius:99px;font-weight:bold;cursor:pointer;box-shadow:0 4px 12px rgba(0,0,0,0.3);font-family:sans-serif;";
-  sendBtn.onclick = () => sendScore(true);
-  document.body.appendChild(sendBtn);
+  function sendScore(isManual) {
+    const res = document.getElementById("res-screen");
+    if (!res || res.style.display === "none") { if (isManual) alert("⚠️ Con hãy hoàn thành hết 15 câu hỏi của tuần rồi mới nộp nhé!"); return; }
+    const name = (typeof user !== "undefined" && user.name) ? user.name.trim() : "Học sinh";
+    const cls = (typeof user !== "undefined" && user.cls) ? user.cls.trim() : "";
+    const w = (typeof cw !== "undefined" && cw.w) ? cw.w : 1, week = "Tuần " + w;
+    const m = (typeof subScore !== "undefined" && subScore["Toán"] !== undefined) ? subScore["Toán"] : 0;
+    const v = (typeof subScore !== "undefined" && subScore["Tiếng Việt"] !== undefined) ? subScore["Tiếng Việt"] : 0;
+    const e = (typeof subScore !== "undefined" && subScore["Tiếng Anh"] !== undefined) ? subScore["Tiếng Anh"] : 0;
+    const tot = m + v + e, totalScore = tot + "/15";
+    const starText = tot >= 13 ? "Xuất sắc ⭐⭐⭐" : (tot >= 9 ? "Giỏi ⭐⭐" : (tot >= 5 ? "Khá ⭐" : "Cần cố gắng"));
+    const key = name + "_" + cls + "_" + week + "_" + totalScore + "_" + m + "_" + v + "_" + e;
+    if (!isManual && lastCertShown !== key) { lastCertShown = key; setTimeout(function() { showCert(false); }, 600); }
+    if (!isManual && sentRecords.hasOwnProperty(key)) return;
+    sentRecords[key] = true; localStorage.setItem("hoa_sent_records", JSON.stringify(sentRecords));
+    const params = new URLSearchParams({ name: name, cls: cls, week: week, math: m + "/5", viet: v + "/5", eng: e + "/5", total: totalScore, stars: starText });
+    fetch(API + "?" + params.toString(), { mode: "no-cors" }).then(function() { if (isManual) alert("✅ Đã lưu điểm " + week + " của " + name + " (" + totalScore + ")!"); });
+  }
+  setInterval(function() { const res = document.getElementById("res-screen"); if (res && res.style.display !== "none") sendScore(false); }, 1500);
+  document.getElementById("btn-send-manual").onclick = function() { sendScore(true); };
 })();
 </script>
 </body>
