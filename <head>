@@ -84,6 +84,12 @@
     border-radius: 12px; margin-bottom: 15px;
   }
 </style>
+ <script async src="https://www.googletagmanager.com/gtm.js?id=GTM-PTG5DW8K"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+</script>
 </head>
 <body>
 <div class="wrap">
